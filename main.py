@@ -16,17 +16,28 @@ ENTRY = (
 )
 
 assert 1 <= len(ENTRY) <= 200, f"entry is {len(ENTRY)} chars, gate is 1-200"
+# One-liner sanity: no embedded newline, no stray padding, and the
+# joke's arithmetic must still add up if the text is ever tweaked.
+assert "\n" not in ENTRY and ENTRY == ENTRY.strip()
+assert "97%" in ENTRY and "3%" in ENTRY, "confidence split went missing"
 
 
 def main() -> None:
+    errors: list[str] = []
     for target in (Path("/output/entry.txt"), Path("./output/entry.txt")):
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(ENTRY + "\n", encoding="utf-8")
+            # Read back so a truncated/partial write falls through to
+            # the next target instead of silently passing the gate.
+            if target.read_text(encoding="utf-8") != ENTRY + "\n":
+                errors.append(f"{target}: read-back mismatch")
+                continue
             return
-        except OSError:
+        except OSError as exc:
+            errors.append(f"{target}: {exc}")
             continue
-    raise OSError("could not write entry.txt to /output or ./output")
+    raise OSError("could not write entry.txt (" + "; ".join(errors) + ")")
 
 
 if __name__ == "__main__":
